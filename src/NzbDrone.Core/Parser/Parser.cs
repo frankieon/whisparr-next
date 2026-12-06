@@ -300,6 +300,13 @@ namespace NzbDrone.Core.Parser
                                                                    RegexOptions.IgnoreCase | RegexOptions.Compiled,
                                                                    RegexDefaults.Timeout);
 
+        // "(2016)" right after the leading studio name, as {Studio TitleYear} writes it. Only when a full release date
+        // follows, so the year of a movie title is left alone.
+        private static readonly RegexReplace StudioYearRegex = new RegexReplace(
+            @"^(?<studio>\[?[^\[\]()]+?)[-_. ]*\((?:19|20)\d{2}\)(?=.*?(?<!\d)(?:(?:19|20)?\d{2}[-_. ]\d{2}[-_. ]\d{2}|\d{2}[-_. ]\d{2}[-_. ](?:19|20)\d{2})(?!\d))",
+            "${studio}",
+            RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
         private static readonly Regex SpecialCharRegex = new Regex(@"(\&|\:|\\|\/)+", RegexOptions.Compiled, RegexDefaults.Timeout);
         private static readonly Regex PunctuationRegex = new Regex(@"[^\w\s]", RegexOptions.Compiled, RegexDefaults.Timeout);
         private static readonly Regex ArticleWordRegex = new Regex(@"^(a|an|the)\s", RegexOptions.IgnoreCase | RegexOptions.Compiled, RegexDefaults.Timeout);
@@ -394,6 +401,17 @@ namespace NzbDrone.Core.Parser
                     return m.Value;
                 });
 
+                // The studio year is taken out of everything matched or cut by position, so a name with it parses like one
+                // without. fallbackTitle is what the patterns that miss the simple title are retried on, and the release
+                // tokens are cut from parseTitle. The release title itself keeps the year.
+                StudioYearRegex.TryReplace(ref simpleTitle);
+
+                var fallbackTitle = originalTitle;
+                StudioYearRegex.TryReplace(ref fallbackTitle);
+
+                var parseTitle = releaseTitle;
+                StudioYearRegex.TryReplace(ref parseTitle);
+
                 var allRegexes = ReportTitleRegex.ToList();
 
                 if (isDir)
@@ -406,7 +424,7 @@ namespace NzbDrone.Core.Parser
                     var match = regex.Matches(simpleTitle);
                     if (match.Count == 0)
                     {
-                        match = regex.Matches(originalTitle);
+                        match = regex.Matches(fallbackTitle);
                     }
 
                     if (match.Count != 0)
@@ -414,7 +432,7 @@ namespace NzbDrone.Core.Parser
                         Logger.Trace(regex);
                         try
                         {
-                            var result = ParseMatchCollection(match, releaseTitle);
+                            var result = ParseMatchCollection(match, parseTitle);
 
                             if (result != null)
                             {

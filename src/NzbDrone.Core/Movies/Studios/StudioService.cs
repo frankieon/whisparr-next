@@ -28,6 +28,9 @@ namespace NzbDrone.Core.Movies.Studios
         List<int> AllStudioIdsByLastInfoSync();
         Studio Update(Studio performer);
         List<Studio> Update(List<Studio> studios);
+
+        // Re-reads the studio and writes only its year, and only when it has none yet.
+        void SetYearIfUnset(int studioId, int year);
         Studio FindByTitle(string title);
         List<Studio> FindAllByTitle(string title);
         void RemoveStudio(Studio studio);
@@ -120,6 +123,19 @@ namespace NzbDrone.Core.Movies.Studios
             }
 
             return studios;
+        }
+
+        public void SetYearIfUnset(int studioId, int year)
+        {
+            var studio = _studioRepo.Get(studioId);
+
+            if (studio.Year != 0)
+            {
+                return;
+            }
+
+            studio.Year = year;
+            _studioRepo.SetFields(studio, s => s.Year);
         }
 
         public void RemoveStudio(Studio studio)
@@ -249,7 +265,16 @@ namespace NzbDrone.Core.Movies.Studios
             message.Studio.TotalJavCount = movies.Count(x => x.MovieMetadata.Value.ItemType == ItemType.Jav);
             message.Studio.SizeOnDisk = movieStats.Sum(x => x.SizeOnDisk);
 
-            _studioRepo.Update(message.Studio);
+            // Only the totals: this runs in the background, and the rest of the studio may have changed since,
+            // such as the year the refresh stores just after its update.
+            _studioRepo.SetFields(message.Studio,
+                s => s.MovieCount,
+                s => s.SceneCount,
+                s => s.TotalMovieCount,
+                s => s.TotalSceneCount,
+                s => s.JavCount,
+                s => s.TotalJavCount,
+                s => s.SizeOnDisk);
         }
     }
 }

@@ -27,8 +27,12 @@ namespace NzbDrone.Core.Movies.Studios
         private readonly IDiskScanService _diskScanService;
         private readonly IRescanAfterRefreshFilter _rescanAfterRefreshFilter;
         private readonly IImportListExclusionService _importListExclusionService;
+        private readonly IStudioYearLookup _studioYearLookup;
 
         private readonly Logger _logger;
+
+        // What this run's studio record said; neither is kept on the stored studio.
+        private sealed record StudioRecordAnswer(int Year, bool? HasJav);
 
         public RefreshStudioService(IProvideMovieInfo movieInfo,
                                         IStudioService studioService,
@@ -40,6 +44,7 @@ namespace NzbDrone.Core.Movies.Studios
                                         IDiskScanService diskScanService,
                                         IRescanAfterRefreshFilter rescanAfterRefreshFilter,
                                         IImportListExclusionService importListExclusionService,
+                                        IStudioYearLookup studioYearLookup,
                                         Logger logger)
         {
             _movieInfo = movieInfo;
@@ -52,10 +57,11 @@ namespace NzbDrone.Core.Movies.Studios
             _diskScanService = diskScanService;
             _rescanAfterRefreshFilter = rescanAfterRefreshFilter;
             _importListExclusionService = importListExclusionService;
+            _studioYearLookup = studioYearLookup;
             _logger = logger;
         }
 
-        private Studio RefreshStudioInfo(int studioId)
+        private (Studio Studio, StudioRecordAnswer Answer) RefreshStudioInfo(int studioId)
         {
             // Get the movie before updating, that way any changes made to the movie after the refresh started,
             // but before this movie was refreshed won't be lost.
@@ -108,15 +114,47 @@ namespace NzbDrone.Core.Movies.Studios
 
             _logger.Debug("Finished studio metadata refresh for {0}", studio.Title);
 
-            return studio;
+            return (studio, new StudioRecordAnswer(studioInfo.Year, hasJav));
         }
 
-        private void SyncStudioItems(Studio studio, bool syncMovies)
+        // Stores the year of a studio that has none yet. A failure only means the next refresh tries again.
+        private void StoreStudioYear(Studio studio, StudioRecordAnswer answer, SceneCatalogImportResult sceneWalk, SceneCatalogImportResult javWalk)
         {
-            if (!studio.Monitored && !studio.MoviesMonitored && !studio.JavMonitored)
+            try
             {
-                return;
+                // The caller's studio can be older than this run's refresh.
+                var current = _studioService.GetById(studio.Id);
+
+                if (current == null || current.Year != 0)
+                {
+                    return;
+                }
+
+                // A stored false may only mean the question was never answered, so it isn't trusted.
+                var hasJav = current.HasJav ? true : answer?.HasJav;
+                var year = _studioYearLookup.Find(current.ForeignId, answer?.Year ?? 0, hasJav, sceneWalk, javWalk);
+
+                if (year > 0)
+                {
+                    _studioService.SetYearIfUnset(current.Id, year);
+                }
             }
+            catch (Exception e)
+            {
+                _logger.Warn(e, "Couldn't store the year for {0}", studio.Title);
+            }
+        }
+
+        private void SyncStudioItems(Studio studio, bool syncMovies, StudioRecordAnswer answer)
+        {
+            // A year on the studio record needs no catalog, so items added below are already named with it.
+            if (answer?.Year > 0)
+            {
+                StoreStudioYear(studio, answer, null, null);
+            }
+
+            SceneCatalogImportResult sceneWalk = null;
+            SceneCatalogImportResult javWalk = null;
 
             // Chunk the into smaller lists
             var chunkSize = 10;
@@ -142,7 +180,7 @@ namespace NzbDrone.Core.Movies.Studios
 
             if (studio.Monitored)
             {
-                _sceneCatalogImporter.ImportScenes(
+                sceneWalk = _sceneCatalogImporter.ImportScenes(
                     studio.Title,
                     cursor => _movieInfo.GetStudioScenePage(studio.ForeignId, cursor),
                     BuildStub,
@@ -151,7 +189,7 @@ namespace NzbDrone.Core.Movies.Studios
 
             if (studio.JavMonitored && studio.HasJav && _javAvailability.IsAvailable())
             {
-                _sceneCatalogImporter.ImportScenes(
+                javWalk = _sceneCatalogImporter.ImportScenes(
                     studio.Title,
                     cursor => _movieInfo.GetStudioJavPage(studio.ForeignId, cursor),
                     stashId =>
@@ -163,6 +201,9 @@ namespace NzbDrone.Core.Movies.Studios
                     },
                     () => _studioService.FindByForeignId(studio.ForeignId) is { JavMonitored: true });
             }
+
+            // For every studio, monitored or not, and before the movie sync can return early.
+            StoreStudioYear(studio, answer, sceneWalk, javWalk);
 
             if (studio.MoviesMonitored && syncMovies)
             {
@@ -285,10 +326,11 @@ namespace NzbDrone.Core.Movies.Studios
                     var items = _movieService.GetByStudioForeignId(studio.ForeignId);
                     var trigger = message.Trigger;
                     var isNew = false;
+                    StudioRecordAnswer answer = null;
 
                     try
                     {
-                        studio = RefreshStudioInfo(studioId);
+                        (studio, answer) = RefreshStudioInfo(studioId);
                     }
                     catch (OperationCanceledException) when (message.CancellationToken.IsCancellationRequested)
                     {
@@ -330,7 +372,7 @@ namespace NzbDrone.Core.Movies.Studios
                     {
                         // Replaces the rescan message, which would otherwise stay up through the sync
                         _logger.ProgressDebug("Syncing items for {0}", studio.Title);
-                        SyncStudioItems(studio, syncMovies);
+                        SyncStudioItems(studio, syncMovies, answer);
                     }
                     catch (OperationCanceledException) when (message.CancellationToken.IsCancellationRequested)
                     {
@@ -363,14 +405,16 @@ namespace NzbDrone.Core.Movies.Studios
 
                         try
                         {
+                            StudioRecordAnswer answer = null;
+
                             if ((updatedStudios.Count == 0 && studio.LastInfoSync < DateTime.UtcNow.AddDays(-14)) ||
                                 updatedStudios.Contains(studio.ForeignId) ||
                                 message.Trigger == CommandTrigger.Manual)
                             {
-                                RefreshStudioInfo(studio.Id);
+                                answer = RefreshStudioInfo(studio.Id).Answer;
                             }
 
-                            SyncStudioItems(studio, syncMovies);
+                            SyncStudioItems(studio, syncMovies, answer);
                         }
                         catch (MovieNotFoundException)
                         {

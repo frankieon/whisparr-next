@@ -19,6 +19,9 @@ namespace NzbDrone.Core.Movies.Studios
         public int? TpdbNumericId { get; set; }
         public int TmdbId { get; set; }
         public string Title { get; set; }
+
+        /// <summary>Year of the studio's earliest release, 0 until known. Stored once, so edits don't carry it.</summary>
+        public int Year { get; set; }
         public string SortTitle { get; set; }
         public string CleanTitle { get; set; }
         public List<string> Aliases { get; set; }
