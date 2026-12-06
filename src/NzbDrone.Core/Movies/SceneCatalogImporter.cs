@@ -5,7 +5,6 @@ using NLog;
 using NzbDrone.Core.ImportLists.ImportExclusions;
 using NzbDrone.Core.MetadataSource;
 using NzbDrone.Core.Movies.Performers;
-using NzbDrone.Core.Movies.Studios;
 
 namespace NzbDrone.Core.Movies
 {
@@ -15,12 +14,10 @@ namespace NzbDrone.Core.Movies
         // keepGoing is asked before every page; when it returns false the import ends cleanly (the owner was deleted or unmonitored).
         // Returns the number of scenes added, and how many pages (or scenes) the walker gave up on: those were not
         // imported, so the catalog is incomplete until a later import finds them.
-        // Complete is true only when the whole catalog was walked, and EarliestReleaseDate is the earliest date over
-        // every item the walk saw, added or not.
         SceneCatalogImportResult ImportScenes(string ownerTitle, Func<string, ScenePage> fetchPage, Func<string, Movie> buildStub, Func<bool> keepGoing);
     }
 
-    public sealed record SceneCatalogImportResult(int Added, int GaveUp, bool Complete = false, DateTime? EarliestReleaseDate = null);
+    public sealed record SceneCatalogImportResult(int Added, int GaveUp);
 
     public class SceneCatalogImporter : ISceneCatalogImporter
     {
@@ -60,7 +57,6 @@ namespace NzbDrone.Core.Movies
             var excluded = new HashSet<string>(_exclusionService.GetAllExclusions().Select(e => e.ForeignId));
             var addedCount = 0;
             var total = 0;
-            DateTime? earliest = null;
 
             void HandlePage(ScenePage page)
             {
@@ -68,9 +64,6 @@ namespace NzbDrone.Core.Movies
 
                 var items = page.Items ?? new List<ScenePageItem>();
                 var prefetchedPerformers = new List<string>();
-
-                // Taken over every item, before any of the filters below drop some.
-                earliest = StudioYearLookup.Earliest(items.Select(i => i.ReleaseDate).Append(earliest));
 
                 try
                 {
@@ -139,7 +132,7 @@ namespace NzbDrone.Core.Movies
                 _logger.Warn("Gave up on {0} scene(s) or page(s) for {1}, they will be retried on the next sync (cursor: entries are pages): {2}", result.GaveUp.Count, ownerTitle, string.Join(", ", result.GaveUp));
             }
 
-            return new SceneCatalogImportResult(addedCount, result.GaveUp.Count, result.Complete, earliest);
+            return new SceneCatalogImportResult(addedCount, result.GaveUp.Count);
         }
     }
 }

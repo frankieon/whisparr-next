@@ -24,21 +24,18 @@ namespace NzbDrone.Core.Movies.Studios
         private readonly IProvideMovieInfo _studioInfo;
         private readonly IMetadataSourceService _metadataSourceService;
         private readonly IConfigService _configService;
-        private readonly IStudioYearLookup _studioYearLookup;
         private readonly Logger _logger;
 
         public AddStudioService(IStudioService studioService,
                                    IProvideMovieInfo studioInfo,
                                    IMetadataSourceService metadataSourceService,
                                    IConfigService configService,
-                                   IStudioYearLookup studioYearLookup,
                                    Logger logger)
         {
             _metadataSourceService = metadataSourceService;
             _studioService = studioService;
             _studioInfo = studioInfo;
             _configService = configService;
-            _studioYearLookup = studioYearLookup;
             _logger = logger;
         }
 
@@ -155,9 +152,6 @@ namespace NzbDrone.Core.Movies.Studios
 
             // Global defaults only ever turn covers off: an explicit false from the caller always wins.
             studio.DownloadCovers = studio.DownloadCovers && _configService.DefaultDownloadStudioCovers;
-
-            // Left at 0 when it can't be known yet; every refresh tries again.
-            studio.Year = _studioYearLookup.Find(studio.ForeignId, studio.Year, studio.HasJavReported, null, null);
 
             return studio;
         }
