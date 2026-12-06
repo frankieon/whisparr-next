@@ -44,7 +44,7 @@ namespace NzbDrone.Core.Organizer
         public static readonly Regex MovieTitleRegex = new Regex(@"(?<token>\{((?:(Movie|Original))(?<separator>[- ._])(Clean)?(Original)?(Title|Filename)(The)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
                                                                             RegexOptions.Compiled | RegexOptions.IgnoreCase,
                                                                             RegexDefaults.Timeout);
-        public static readonly Regex SceneFolderRegex = new Regex(@"(?<token>\{((?:(Studio|Original))(?<separator>[- ._])(Clean)?(Original)?(Title|Filename)(The|Slug|FirstCharacter)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
+        public static readonly Regex SceneFolderRegex = new Regex(@"(?<token>\{((?:(Studio|Original))(?<separator>[- ._])(Clean)?(Original)?(Title|Filename)(TheYear|The|Slug|FirstCharacter|Year)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
                                                                             RegexOptions.Compiled | RegexOptions.IgnoreCase,
                                                                             RegexDefaults.Timeout);
 
@@ -105,6 +105,8 @@ namespace NzbDrone.Core.Organizer
         private static readonly Regex EmojiRegex = new Regex(@"\p{Cs}", RegexOptions.Compiled, RegexDefaults.Timeout);
 
         private static readonly Regex TitlePrefixRegex = new Regex(@"^(The|An|A) (.*?)((?: *\([^)]+\))*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexDefaults.Timeout);
+
+        private static readonly Regex TitleEndsInYearRegex = new Regex(@"\(\d{4}\)$", RegexOptions.Compiled, RegexDefaults.Timeout);
 
         private static readonly Regex ReservedDeviceNamesRegex = new Regex(@"^(?:aux|com[1-9]|con|lpt[1-9]|nul|prn)\.", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexDefaults.Timeout);
         private static readonly IReadOnlyDictionary<string, int> MinimumMediaInfoSchemaRevisions =
@@ -731,6 +733,56 @@ namespace NzbDrone.Core.Organizer
             // As with the network: the studio carried by the metadata wins, else the stored studio.
             tokenHandlers["{TpdbSiteId}"] = m =>
                 (movie.MovieMetadata.Value.Studio?.ForeignIds?.TpdbNumericId ?? storedStudio.Value?.TpdbNumericId)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+
+            AddStudioYearTokens(tokenHandlers, movie, storedStudio);
+        }
+
+        private void AddStudioYearTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
+        {
+            var title = movie.MovieMetadata.Value.StudioTitle;
+
+            // The stored year is the one kept for good, so it wins over what the metadata carries. 0 means unknown.
+            int StudioYear() => storedStudio.Value?.Year > 0 ? storedStudio.Value.Year : movie.MovieMetadata.Value.Studio?.Year ?? 0;
+
+            tokenHandlers["{Studio Year}"] = m =>
+            {
+                var year = StudioYear();
+
+                return year > 0 ? year.ToString(CultureInfo.InvariantCulture) : string.Empty;
+            };
+            tokenHandlers["{Studio TitleYear}"] = m => TitleYear(title, StudioYear());
+            tokenHandlers["{Studio CleanTitleYear}"] = m => CleanTitle(TitleYear(title, StudioYear()));
+            tokenHandlers["{Studio TitleTheYear}"] = m => title.IsNullOrWhiteSpace() ? string.Empty : TitleYear(TitleThe(title), StudioYear());
+            tokenHandlers["{Studio CleanTitleTheYear}"] = m => CleanTitleTheYear(title, StudioYear());
+        }
+
+        // Appends " (year)" unless the year is unknown or the title already ends in one.
+        private static string TitleYear(string title, int year)
+        {
+            if (title.IsNullOrWhiteSpace())
+            {
+                return string.Empty;
+            }
+
+            if (year <= 0 || TitleEndsInYearRegex.IsMatch(title))
+            {
+                return title;
+            }
+
+            return $"{title} ({year.ToString(CultureInfo.InvariantCulture)})";
+        }
+
+        // CleanTitle can't be applied to the result as a whole, because it would strip the comma CleanTitleThe keeps.
+        private string CleanTitleTheYear(string title, int year)
+        {
+            var cleanTitle = CleanTitleThe(title);
+
+            if (cleanTitle.Length == 0 || year <= 0 || TitleEndsInYearRegex.IsMatch(title))
+            {
+                return cleanTitle;
+            }
+
+            return $"{cleanTitle} {year.ToString(CultureInfo.InvariantCulture)}";
         }
 
         // Moves a leading article the way TitleThe does, keeping the comma that CleanTitle would otherwise strip.

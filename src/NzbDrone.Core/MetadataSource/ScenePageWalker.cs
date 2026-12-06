@@ -26,6 +26,10 @@ namespace NzbDrone.Core.MetadataSource
         public int Pages { get; set; }
         public bool Stopped { get; set; }
         public List<string> GaveUp { get; set; } = new();
+
+        // True only when every page was read to the end. An empty GaveUp doesn't say so: a repeated cursor and a
+        // stalled page with nothing listed as pending both leave it empty.
+        public bool Complete { get; set; }
     }
 
     public interface IScenePageWalker
@@ -55,6 +59,7 @@ namespace NzbDrone.Core.MetadataSource
             var revisit = new List<(string Cursor, ScenePage Page)>();
             var visited = new HashSet<string> { string.Empty };
             string cursor = null;
+            var cutShort = false;
 
             do
             {
@@ -92,6 +97,7 @@ namespace NzbDrone.Core.MetadataSource
                 if (cursor != null && !visited.Add(cursor))
                 {
                     _logger.Warn("Skyhook returned scene page cursor '{0}' twice; ending the first pass to avoid looping", cursor);
+                    cutShort = true;
                     break;
                 }
             }
@@ -99,14 +105,27 @@ namespace NzbDrone.Core.MetadataSource
 
             foreach (var (pageCursor, pending) in revisit)
             {
-                if (!Revisit(fetchPage, handlePage, keepGoing, pageCursor, pending, result))
+                var outcome = Revisit(fetchPage, handlePage, keepGoing, pageCursor, pending, result);
+
+                if (outcome == RevisitOutcome.Stopped)
                 {
                     result.Stopped = true;
                     break;
                 }
+
+                cutShort |= outcome == RevisitOutcome.Stalled;
             }
 
+            result.Complete = !cutShort && !result.Stopped;
+
             return result;
+        }
+
+        private enum RevisitOutcome
+        {
+            Finished,
+            Stalled,
+            Stopped
         }
 
         // Returns null when throttling has outlasted StallTimeout or the catalogue is still building after BuildTimeout.
@@ -151,8 +170,7 @@ namespace NzbDrone.Core.MetadataSource
             }
         }
 
-        // Returns false when keepGoing stopped the walk.
-        private bool Revisit(Func<string, ScenePage> fetchPage, Action<ScenePage> handlePage, Func<bool> keepGoing, string cursor, ScenePage last, ScenePageWalkResult result)
+        private RevisitOutcome Revisit(Func<string, ScenePage> fetchPage, Action<ScenePage> handlePage, Func<bool> keepGoing, string cursor, ScenePage last, ScenePageWalkResult result)
         {
             var stalledSince = _pacer.UtcNow;
             var lastPending = last.Pending;
@@ -164,7 +182,7 @@ namespace NzbDrone.Core.MetadataSource
 
                 if (!keepGoing())
                 {
-                    return false;
+                    return RevisitOutcome.Stopped;
                 }
 
                 var page = fetchPage(cursor);
@@ -175,7 +193,7 @@ namespace NzbDrone.Core.MetadataSource
 
                     if (page.Status == ScenePageStatus.Complete)
                     {
-                        return true;
+                        return RevisitOutcome.Finished;
                     }
 
                     if (page.Pending.Count < pendingCount)
@@ -193,7 +211,7 @@ namespace NzbDrone.Core.MetadataSource
                 {
                     _logger.Warn("Skyhook scene page cursor '{0}' made no progress for {1}; giving up on {2} scene(s): {3}", cursor, StallTimeout, lastPending.Count, string.Join(", ", lastPending));
                     result.GaveUp.AddRange(lastPending);
-                    return true;
+                    return RevisitOutcome.Stalled;
                 }
             }
         }

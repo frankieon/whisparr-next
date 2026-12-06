@@ -71,7 +71,7 @@ namespace NzbDrone.Core.Organizer
                 ForeignId = "345691",
                 CollectionTitle = "The Movie Collection",
                 StudioTitle = "Studio Title",
-                Studio = new StudioResource { Title = "Studio Title", ForeignIds = new ExternalIdResource { TpdbNumericId = 1234 } },
+                Studio = new StudioResource { Title = "Studio Title", Year = 2009, ForeignIds = new ExternalIdResource { TpdbNumericId = 1234 } },
                 ItemType = ItemType.Movie
             };
 
@@ -83,7 +83,7 @@ namespace NzbDrone.Core.Organizer
                 StashId = "d8f9b8b4-7801-4fa6-bd18-0a4dbd0ce598",
                 ForeignId = "d8f9b8b4-7801-4fa6-bd18-0a4dbd0ce598",
                 StudioTitle = "Studio Title",
-                Studio = new StudioResource { Title = "Studio Title", ForeignIds = new ExternalIdResource { TpdbNumericId = 1234 } },
+                Studio = new StudioResource { Title = "Studio Title", Year = 2009, ForeignIds = new ExternalIdResource { TpdbNumericId = 1234 } },
                 ItemType = ItemType.Scene
             };
 
@@ -108,6 +108,7 @@ namespace NzbDrone.Core.Organizer
                 Title = "Perfect Satisfaction",
                 Code = "ABP-123",
                 StudioTitle = "Absolutely Perfect",
+                Studio = new StudioResource { Title = "Absolutely Perfect", Year = 2009 },
                 ItemType = ItemType.Jav
             };
 

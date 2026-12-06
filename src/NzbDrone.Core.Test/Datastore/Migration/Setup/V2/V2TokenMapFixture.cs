@@ -34,13 +34,18 @@ namespace NzbDrone.Core.Test.Datastore.Migration.Setup.V2
             result.DroppedTokens.Should().BeEmpty();
         }
 
-        [Test]
-        public void should_drop_year_token_and_report()
+        [TestCase("{Site Title} ({Site Year})", "{Studio Title} ({Studio Year})")]
+        [TestCase("{Site TitleYear}", "{Studio TitleYear}")]
+        [TestCase("{Site CleanTitleYear}", "{Studio CleanTitleYear}")]
+        [TestCase("{Site TitleTheYear}", "{Studio TitleTheYear}")]
+        [TestCase("{Site CleanTitleTheYear}", "{Studio CleanTitleTheYear}")]
+        [TestCase("{site.cleantitletheyear}", "{studio.cleantitletheyear}")]
+        public void studio_year_v2_tokens_are_mapped(string v2, string v5)
         {
-            var result = V2TokenMap.Map("{Site Title} ({Site Year})");
+            var result = V2TokenMap.Map(v2);
 
-            result.Format.Should().Be("{Studio Title} ()");
-            result.DroppedTokens.Should().Equal("Site Year");
+            result.Format.Should().Be(v5);
+            result.DroppedTokens.Should().BeEmpty();
         }
 
         [Test]
