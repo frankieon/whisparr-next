@@ -1,0 +1,14 @@
+[default]
+workspace = "QUXPMelYgQyyWblyYkohAJCEbOKCVJxg"
+project = "SNT"
+
+[[workspace]]
+id = "QUXPMelYgQyyWblyYkohAJCEbOKCVJxg"
+server = "kaneo"
+name = "downloaders"
+
+[[project]]
+key = "SNT"
+id = "q9qobxkbyct01aeupiy3c27b"
+server = "kaneo"
+workspace = "QUXPMelYgQyyWblyYkohAJCEbOKCVJxg"
