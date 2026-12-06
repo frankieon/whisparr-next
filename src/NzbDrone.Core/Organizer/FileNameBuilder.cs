@@ -219,6 +219,7 @@ namespace NzbDrone.Core.Organizer
             // Local to this call: FileNameBuilder is a singleton, so a field would carry one
             // over-long name's trim into every name built after it.
             var trimEnd = 0;
+            var storedStudio = LazyStoredStudio(movie);
 
             if (itemType == ItemType.Movie)
             {
@@ -226,13 +227,14 @@ namespace NzbDrone.Core.Organizer
             }
             else
             {
-                AddStudioTokens(tokenHandlers, movie);
+                AddStudioTokens(tokenHandlers, movie, storedStudio);
                 AddSceneTokens(tokenHandlers, movie);
                 AddSceneTitlePlaceholderTokens(tokenHandlers, movie, () => trimEnd);
             }
 
             AddReleaseDateTokens(tokenHandlers, movie);
             AddIdTokens(tokenHandlers, movie);
+            AddAllItemStudioTokens(tokenHandlers, movie, storedStudio);
             AddQualityTokens(tokenHandlers, movieFile);
             AddMediaInfoTokens(tokenHandlers, movieFile);
             AddMovieFileTokens(tokenHandlers, movieFile, multipleTokens);
@@ -314,9 +316,12 @@ namespace NzbDrone.Core.Organizer
                 AddSceneTitlePlaceholderTokens(tokenHandlers, movie, () => 0);
             }
 
-            AddStudioTokens(tokenHandlers, movie);
+            var storedStudio = LazyStoredStudio(movie);
+
+            AddStudioTokens(tokenHandlers, movie, storedStudio);
             AddReleaseDateTokens(tokenHandlers, movie);
             AddIdTokens(tokenHandlers, movie);
+            AddAllItemStudioTokens(tokenHandlers, movie, storedStudio);
 
             var splitPatterns = pattern.Split(new char[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
             var components = new List<string>();
@@ -419,6 +424,11 @@ namespace NzbDrone.Core.Organizer
 
             // TPDB's numeric scene id, for the "theporndbid" tag; empty until a refresh has stored it.
             tokenHandlers["{TpdbSceneId}"] = m => movie.MovieMetadata.Value.TpdbNumericId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+
+            // The movie-layer counterpart. A scene's or JAV's numeric id isn't a movie id, so it stays empty there.
+            tokenHandlers["{TpdbMovieId}"] = m => movie.MovieMetadata.Value.ItemType == ItemType.Movie
+                ? movie.MovieMetadata.Value.TpdbNumericId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
+                : string.Empty;
 
             // The locked scene source's native id (StashDB or TPDB UUID); {StashId} stays for existing formats.
             tokenHandlers["{Scene ForeignId}"] = m => movie.MovieMetadata.Value.ForeignId ?? string.Empty;
@@ -673,7 +683,15 @@ namespace NzbDrone.Core.Organizer
             tokenHandlers["{Movie Collection}"] = m => Truncate(movie.MovieMetadata.Value.CollectionTitle, m.CustomFormat);
         }
 
-        private void AddStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie)
+        // One lookup per built name, made only if a token needs the stored studio.
+        private Lazy<Studio> LazyStoredStudio(Movie movie)
+        {
+            return new Lazy<Studio>(() => movie.MovieMetadata.Value.StudioForeignId.IsNotNullOrWhiteSpace()
+                ? _studioService.FindByForeignId(movie.MovieMetadata.Value.StudioForeignId)
+                : null);
+        }
+
+        private void AddStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
         {
             if (movie.MovieMetadata.Value.StudioTitle.IsNotNullOrWhiteSpace())
             {
@@ -693,10 +711,9 @@ namespace NzbDrone.Core.Organizer
             }
             else if (movie.MovieMetadata.Value.StudioForeignId.IsNotNullOrWhiteSpace())
             {
-                var studio = _studioService.FindByForeignId(movie.MovieMetadata.Value.StudioForeignId);
-                tokenHandlers["{Studio Network}"] = m => studio?.Network ?? string.Empty;
-                tokenHandlers["{Studio CleanNetwork}"] = m => CleanTitle(studio?.Network ?? string.Empty);
-                tokenHandlers["{Studio CleanNetworkSlug}"] = m => SlugTitle(CleanTitle(studio?.Network ?? string.Empty));
+                tokenHandlers["{Studio Network}"] = m => storedStudio.Value?.Network ?? string.Empty;
+                tokenHandlers["{Studio CleanNetwork}"] = m => CleanTitle(storedStudio.Value?.Network ?? string.Empty);
+                tokenHandlers["{Studio CleanNetworkSlug}"] = m => SlugTitle(CleanTitle(storedStudio.Value?.Network ?? string.Empty));
             }
             else
             {
@@ -704,6 +721,34 @@ namespace NzbDrone.Core.Organizer
                 tokenHandlers["{Studio CleanNetwork}"] = m => string.Empty;
                 tokenHandlers["{Studio CleanNetworkSlug}"] = m => string.Empty;
             }
+        }
+
+        // Studio tokens that render for every item type, movies included.
+        private void AddAllItemStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
+        {
+            tokenHandlers["{Studio CleanTitleThe}"] = m => CleanTitleThe(movie.MovieMetadata.Value.StudioTitle);
+
+            // As with the network: the studio carried by the metadata wins, else the stored studio.
+            tokenHandlers["{TpdbSiteId}"] = m =>
+                (movie.MovieMetadata.Value.Studio?.ForeignIds?.TpdbNumericId ?? storedStudio.Value?.TpdbNumericId)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        }
+
+        // Moves a leading article the way TitleThe does, keeping the comma that CleanTitle would otherwise strip.
+        private string CleanTitleThe(string title)
+        {
+            if (title.IsNullOrWhiteSpace())
+            {
+                return string.Empty;
+            }
+
+            var match = TitlePrefixRegex.Match(title);
+
+            if (!match.Success)
+            {
+                return CleanTitle(title);
+            }
+
+            return $"{CleanTitle(match.Groups[2].Value)}, {match.Groups[1].Value}{CleanTitle(match.Groups[3].Value)}";
         }
 
         private void AddSceneTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie)

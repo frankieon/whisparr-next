@@ -21,6 +21,11 @@ namespace NzbDrone.Core.Test.Datastore.Migration.Setup.V2
         [TestCase("{{Site Title}}", "{{Site Title}}")]
         [TestCase("{TpdbSceneId}", "{TpdbSceneId}")]
         [TestCase("{Site Title} - {Episode Title} [theporndbid={TpdbSceneId}]", "{Studio Title} - {Scene Title} [theporndbid={TpdbSceneId}]")]
+        [TestCase("{TpdbId}", "{TpdbSiteId}")]
+        [TestCase("{tpdbid}", "{tpdbsiteid}")]
+        [TestCase("{Site Title} [tpdb-{TpdbId}]", "{Studio Title} [tpdb-{TpdbSiteId}]")]
+        [TestCase("{Site CleanTitleThe}", "{Studio CleanTitleThe}")]
+        [TestCase("{site.cleantitlethe}", "{studio.cleantitlethe}")]
         public void should_map_tokens(string v2, string v5)
         {
             var result = V2TokenMap.Map(v2);

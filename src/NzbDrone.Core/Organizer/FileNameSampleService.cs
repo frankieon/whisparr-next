@@ -3,6 +3,7 @@ using NzbDrone.Common.Extensions;
 using NzbDrone.Core.CustomFormats;
 using NzbDrone.Core.MediaFiles;
 using NzbDrone.Core.MediaFiles.MediaInfo;
+using NzbDrone.Core.MetadataSource.SkyHook.Resource;
 using NzbDrone.Core.Movies;
 using NzbDrone.Core.Qualities;
 
@@ -66,8 +67,11 @@ namespace NzbDrone.Core.Organizer
                 Year = 2010,
                 ImdbId = "tt0066921",
                 TmdbId = 345691,
+                TpdbNumericId = 123456,
                 ForeignId = "345691",
                 CollectionTitle = "The Movie Collection",
+                StudioTitle = "Studio Title",
+                Studio = new StudioResource { Title = "Studio Title", ForeignIds = new ExternalIdResource { TpdbNumericId = 1234 } },
                 ItemType = ItemType.Movie
             };
 
@@ -79,6 +83,7 @@ namespace NzbDrone.Core.Organizer
                 StashId = "d8f9b8b4-7801-4fa6-bd18-0a4dbd0ce598",
                 ForeignId = "d8f9b8b4-7801-4fa6-bd18-0a4dbd0ce598",
                 StudioTitle = "Studio Title",
+                Studio = new StudioResource { Title = "Studio Title", ForeignIds = new ExternalIdResource { TpdbNumericId = 1234 } },
                 ItemType = ItemType.Scene
             };
 
