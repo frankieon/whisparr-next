@@ -15,6 +15,7 @@ namespace NzbDrone.Core.Test.OrganizerTests
         [TestCase("{Studio CleanTitle}")]
         [TestCase("{Studio CleanTitleSlug}")]
         [TestCase("{Studio TitleThe}")]
+        [TestCase("{Studio CleanTitleThe}")]
         [TestCase("{Studio TitleFirstCharacter}")]
         public void should_accept_studio_title_token(string format)
         {
