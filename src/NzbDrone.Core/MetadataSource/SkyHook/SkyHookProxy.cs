@@ -2344,7 +2344,8 @@ namespace NzbDrone.Core.MetadataSource.SkyHook
                 Network = studioResource.Network,
                 Images = studioResource.Images?.Select(MapImage).ToList() ?? new List<MediaCover.MediaCover>(),
                 Status = studioResource.Status,
-                HasJavReported = studioResource.HasJav
+                HasJavReported = studioResource.HasJav,
+                Year = studioResource.Year
             };
 
             return newStudio;

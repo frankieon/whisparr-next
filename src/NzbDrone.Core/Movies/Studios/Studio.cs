@@ -19,6 +19,8 @@ namespace NzbDrone.Core.Movies.Studios
         public int? TpdbNumericId { get; set; }
         public int TmdbId { get; set; }
         public string Title { get; set; }
+
+        public int Year { get; set; }
         public string SortTitle { get; set; }
         public string CleanTitle { get; set; }
         public List<string> Aliases { get; set; }

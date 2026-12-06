@@ -44,7 +44,7 @@ namespace NzbDrone.Core.Organizer
         public static readonly Regex MovieTitleRegex = new Regex(@"(?<token>\{((?:(Movie|Original))(?<separator>[- ._])(Clean)?(Original)?(Title|Filename)(The)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
                                                                             RegexOptions.Compiled | RegexOptions.IgnoreCase,
                                                                             RegexDefaults.Timeout);
-        public static readonly Regex SceneFolderRegex = new Regex(@"(?<token>\{((?:(Studio|Original))(?<separator>[- ._])(Clean)?(Original)?(Title|Filename)(The|Slug|FirstCharacter)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
+        public static readonly Regex SceneFolderRegex = new Regex(@"(?<token>\{((?:(Studio|Original))(?<separator>[- ._])(Clean)?(Original)?(Title|Filename)(TheYear|The|Slug|FirstCharacter|Year)?)(?::(?<customFormat>[a-z0-9|-]+))?\})",
                                                                             RegexOptions.Compiled | RegexOptions.IgnoreCase,
                                                                             RegexDefaults.Timeout);
 
@@ -105,6 +105,8 @@ namespace NzbDrone.Core.Organizer
         private static readonly Regex EmojiRegex = new Regex(@"\p{Cs}", RegexOptions.Compiled, RegexDefaults.Timeout);
 
         private static readonly Regex TitlePrefixRegex = new Regex(@"^(The|An|A) (.*?)((?: *\([^)]+\))*)$", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexDefaults.Timeout);
+
+        private static readonly Regex TitleEndsInYearRegex = new Regex(@"\(\d{4}\)$", RegexOptions.Compiled, RegexDefaults.Timeout);
 
         private static readonly Regex ReservedDeviceNamesRegex = new Regex(@"^(?:aux|com[1-9]|con|lpt[1-9]|nul|prn)\.", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexDefaults.Timeout);
         private static readonly IReadOnlyDictionary<string, int> MinimumMediaInfoSchemaRevisions =
@@ -219,6 +221,7 @@ namespace NzbDrone.Core.Organizer
             // Local to this call: FileNameBuilder is a singleton, so a field would carry one
             // over-long name's trim into every name built after it.
             var trimEnd = 0;
+            var storedStudio = LazyStoredStudio(movie);
 
             if (itemType == ItemType.Movie)
             {
@@ -226,13 +229,14 @@ namespace NzbDrone.Core.Organizer
             }
             else
             {
-                AddStudioTokens(tokenHandlers, movie);
+                AddStudioTokens(tokenHandlers, movie, storedStudio);
                 AddSceneTokens(tokenHandlers, movie);
                 AddSceneTitlePlaceholderTokens(tokenHandlers, movie, () => trimEnd);
             }
 
             AddReleaseDateTokens(tokenHandlers, movie);
             AddIdTokens(tokenHandlers, movie);
+            AddAllItemStudioTokens(tokenHandlers, movie, storedStudio);
             AddQualityTokens(tokenHandlers, movieFile);
             AddMediaInfoTokens(tokenHandlers, movieFile);
             AddMovieFileTokens(tokenHandlers, movieFile, multipleTokens);
@@ -314,9 +318,12 @@ namespace NzbDrone.Core.Organizer
                 AddSceneTitlePlaceholderTokens(tokenHandlers, movie, () => 0);
             }
 
-            AddStudioTokens(tokenHandlers, movie);
+            var storedStudio = LazyStoredStudio(movie);
+
+            AddStudioTokens(tokenHandlers, movie, storedStudio);
             AddReleaseDateTokens(tokenHandlers, movie);
             AddIdTokens(tokenHandlers, movie);
+            AddAllItemStudioTokens(tokenHandlers, movie, storedStudio);
 
             var splitPatterns = pattern.Split(new char[] { '\\', '/' }, StringSplitOptions.RemoveEmptyEntries);
             var components = new List<string>();
@@ -419,6 +426,10 @@ namespace NzbDrone.Core.Organizer
 
             // TPDB's numeric scene id, for the "theporndbid" tag; empty until a refresh has stored it.
             tokenHandlers["{TpdbSceneId}"] = m => movie.MovieMetadata.Value.TpdbNumericId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+
+            tokenHandlers["{TpdbMovieId}"] = m => movie.MovieMetadata.Value.ItemType == ItemType.Movie
+                ? movie.MovieMetadata.Value.TpdbNumericId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
+                : string.Empty;
 
             // The locked scene source's native id (StashDB or TPDB UUID); {StashId} stays for existing formats.
             tokenHandlers["{Scene ForeignId}"] = m => movie.MovieMetadata.Value.ForeignId ?? string.Empty;
@@ -673,7 +684,14 @@ namespace NzbDrone.Core.Organizer
             tokenHandlers["{Movie Collection}"] = m => Truncate(movie.MovieMetadata.Value.CollectionTitle, m.CustomFormat);
         }
 
-        private void AddStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie)
+        private Lazy<Studio> LazyStoredStudio(Movie movie)
+        {
+            return new Lazy<Studio>(() => movie.MovieMetadata.Value.StudioForeignId.IsNotNullOrWhiteSpace()
+                ? _studioService.FindByForeignId(movie.MovieMetadata.Value.StudioForeignId)
+                : null);
+        }
+
+        private void AddStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
         {
             if (movie.MovieMetadata.Value.StudioTitle.IsNotNullOrWhiteSpace())
             {
@@ -693,10 +711,9 @@ namespace NzbDrone.Core.Organizer
             }
             else if (movie.MovieMetadata.Value.StudioForeignId.IsNotNullOrWhiteSpace())
             {
-                var studio = _studioService.FindByForeignId(movie.MovieMetadata.Value.StudioForeignId);
-                tokenHandlers["{Studio Network}"] = m => studio?.Network ?? string.Empty;
-                tokenHandlers["{Studio CleanNetwork}"] = m => CleanTitle(studio?.Network ?? string.Empty);
-                tokenHandlers["{Studio CleanNetworkSlug}"] = m => SlugTitle(CleanTitle(studio?.Network ?? string.Empty));
+                tokenHandlers["{Studio Network}"] = m => storedStudio.Value?.Network ?? string.Empty;
+                tokenHandlers["{Studio CleanNetwork}"] = m => CleanTitle(storedStudio.Value?.Network ?? string.Empty);
+                tokenHandlers["{Studio CleanNetworkSlug}"] = m => SlugTitle(CleanTitle(storedStudio.Value?.Network ?? string.Empty));
             }
             else
             {
@@ -704,6 +721,78 @@ namespace NzbDrone.Core.Organizer
                 tokenHandlers["{Studio CleanNetwork}"] = m => string.Empty;
                 tokenHandlers["{Studio CleanNetworkSlug}"] = m => string.Empty;
             }
+        }
+
+        private void AddAllItemStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
+        {
+            tokenHandlers["{Studio CleanTitleThe}"] = m => CleanTitleThe(movie.MovieMetadata.Value.StudioTitle);
+
+            tokenHandlers["{TpdbSiteId}"] = m =>
+                (movie.MovieMetadata.Value.Studio?.ForeignIds?.TpdbNumericId ?? storedStudio.Value?.TpdbNumericId)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+
+            AddStudioYearTokens(tokenHandlers, movie, storedStudio);
+        }
+
+        private void AddStudioYearTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
+        {
+            var title = movie.MovieMetadata.Value.StudioTitle;
+
+            int StudioYear() => storedStudio.Value?.Year > 0 ? storedStudio.Value.Year : movie.MovieMetadata.Value.Studio?.Year ?? 0;
+
+            tokenHandlers["{Studio Year}"] = m =>
+            {
+                var year = StudioYear();
+
+                return year > 0 ? year.ToString(CultureInfo.InvariantCulture) : string.Empty;
+            };
+            tokenHandlers["{Studio TitleYear}"] = m => TitleYear(title, StudioYear());
+            tokenHandlers["{Studio CleanTitleYear}"] = m => CleanTitle(TitleYear(title, StudioYear()));
+            tokenHandlers["{Studio TitleTheYear}"] = m => title.IsNullOrWhiteSpace() ? string.Empty : TitleYear(TitleThe(title), StudioYear());
+            tokenHandlers["{Studio CleanTitleTheYear}"] = m => CleanTitleTheYear(title, StudioYear());
+        }
+
+        private static string TitleYear(string title, int year)
+        {
+            if (title.IsNullOrWhiteSpace())
+            {
+                return string.Empty;
+            }
+
+            if (year <= 0 || TitleEndsInYearRegex.IsMatch(title))
+            {
+                return title;
+            }
+
+            return $"{title} ({year.ToString(CultureInfo.InvariantCulture)})";
+        }
+
+        private string CleanTitleTheYear(string title, int year)
+        {
+            var cleanTitle = CleanTitleThe(title);
+
+            if (cleanTitle.Length == 0 || year <= 0 || TitleEndsInYearRegex.IsMatch(title))
+            {
+                return cleanTitle;
+            }
+
+            return $"{cleanTitle} {year.ToString(CultureInfo.InvariantCulture)}";
+        }
+
+        private string CleanTitleThe(string title)
+        {
+            if (title.IsNullOrWhiteSpace())
+            {
+                return string.Empty;
+            }
+
+            var match = TitlePrefixRegex.Match(title);
+
+            if (!match.Success)
+            {
+                return CleanTitle(title);
+            }
+
+            return $"{CleanTitle(match.Groups[2].Value)}, {match.Groups[1].Value}{CleanTitle(match.Groups[3].Value)}";
         }
 
         private void AddSceneTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie)
