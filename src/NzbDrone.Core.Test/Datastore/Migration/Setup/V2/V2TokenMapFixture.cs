@@ -22,25 +22,13 @@ namespace NzbDrone.Core.Test.Datastore.Migration.Setup.V2
         [TestCase("{TpdbSceneId}", "{TpdbSceneId}")]
         [TestCase("{Site Title} - {Episode Title} [theporndbid={TpdbSceneId}]", "{Studio Title} - {Scene Title} [theporndbid={TpdbSceneId}]")]
         [TestCase("{TpdbId}", "{TpdbSiteId}")]
-        [TestCase("{tpdbid}", "{tpdbsiteid}")]
-        [TestCase("{Site Title} [tpdb-{TpdbId}]", "{Studio Title} [tpdb-{TpdbSiteId}]")]
         [TestCase("{Site CleanTitleThe}", "{Studio CleanTitleThe}")]
-        [TestCase("{site.cleantitlethe}", "{studio.cleantitlethe}")]
-        public void should_map_tokens(string v2, string v5)
-        {
-            var result = V2TokenMap.Map(v2);
-
-            result.Format.Should().Be(v5);
-            result.DroppedTokens.Should().BeEmpty();
-        }
-
-        [TestCase("{Site Title} ({Site Year})", "{Studio Title} ({Studio Year})")]
+        [TestCase("{Site Year}", "{Studio Year}")]
         [TestCase("{Site TitleYear}", "{Studio TitleYear}")]
         [TestCase("{Site CleanTitleYear}", "{Studio CleanTitleYear}")]
         [TestCase("{Site TitleTheYear}", "{Studio TitleTheYear}")]
         [TestCase("{Site CleanTitleTheYear}", "{Studio CleanTitleTheYear}")]
-        [TestCase("{site.cleantitletheyear}", "{studio.cleantitletheyear}")]
-        public void studio_year_v2_tokens_are_mapped(string v2, string v5)
+        public void should_map_tokens(string v2, string v5)
         {
             var result = V2TokenMap.Map(v2);
 

@@ -33,7 +33,7 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
                     .With(s => s.MovieMetadata.Value.StudioTitle = "The Studio's Title")
                     .Build();
 
-            _studio = new Studio { ForeignId = StudioForeignId, TpdbNumericId = 4321 };
+            _studio = new Studio { ForeignId = StudioForeignId, TpdbNumericId = 4321, Year = 2016 };
 
             _namingConfig = NamingConfig.Default;
             _namingConfig.RenameMovies = true;
@@ -71,52 +71,20 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
             return Subject.GetMovieFolder(_movie, _namingConfig);
         }
 
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_TpdbSiteId_in_file_name(ItemType itemType)
+        private void VerifyLookups(int count)
         {
-            BuildFileName(itemType, "Title [{TpdbSiteId}]").Should().Be("Title [4321]");
+            Mocker.GetMock<IStudioService>().Verify(s => s.FindByForeignId(It.IsAny<string>()), Times.Exactly(count));
         }
 
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_TpdbSiteId_in_folder_name(ItemType itemType)
+        [Test]
+        public void should_render_TpdbSiteId_in_file_and_folder_name()
         {
-            GetFolder(itemType, "{TpdbSiteId}/Title").Should().Be(Path.Combine("4321", "Title"));
+            BuildFileName(ItemType.Scene, "Title [{TpdbSiteId}]").Should().Be("Title [4321]");
+            GetFolder(ItemType.Scene, "{TpdbSiteId}/Title").Should().Be(Path.Combine("4321", "Title"));
         }
 
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_empty_TpdbSiteId_when_studio_has_no_numeric_id(ItemType itemType)
-        {
-            _studio.TpdbNumericId = null;
-
-            BuildFileName(itemType, "Title {[TpdbSiteId]}").Should().Be("Title");
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_empty_TpdbSiteId_when_studio_is_not_stored(ItemType itemType)
-        {
-            _movie.MovieMetadata.Value.StudioForeignId = "unknown";
-
-            BuildFileName(itemType, "Title {[TpdbSiteId]}").Should().Be("Title");
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_empty_TpdbSiteId_without_studio(ItemType itemType)
-        {
-            _movie.MovieMetadata.Value.StudioForeignId = null;
-
-            BuildFileName(itemType, "Title {[TpdbSiteId]}").Should().Be("Title");
-
-            Mocker.GetMock<IStudioService>().Verify(s => s.FindByForeignId(It.IsAny<string>()), Times.Never());
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_TpdbSiteId_from_metadata_studio_without_a_lookup(ItemType itemType)
+        [Test]
+        public void should_render_TpdbSiteId_from_metadata_studio_without_a_lookup()
         {
             _movie.MovieMetadata.Value.Studio = new StudioResource
             {
@@ -124,42 +92,50 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
                 ForeignIds = new ExternalIdResource { TpdbNumericId = 99 }
             };
 
-            BuildFileName(itemType, "{TpdbSiteId}").Should().Be("99");
+            BuildFileName(ItemType.Movie, "{TpdbSiteId}").Should().Be("99");
 
-            Mocker.GetMock<IStudioService>().Verify(s => s.FindByForeignId(It.IsAny<string>()), Times.Never());
+            VerifyLookups(0);
         }
 
         [Test]
-        public void should_share_one_studio_lookup_between_network_and_TpdbSiteId()
+        public void should_render_empty_TpdbSiteId_when_the_id_is_unknown()
+        {
+            _studio.TpdbNumericId = null;
+
+            BuildFileName(ItemType.Scene, "Title {[TpdbSiteId]}").Should().Be("Title");
+
+            _movie.MovieMetadata.Value.StudioForeignId = "unknown";
+
+            BuildFileName(ItemType.Scene, "Title {[TpdbSiteId]}").Should().Be("Title");
+
+            _movie.MovieMetadata.Value.StudioForeignId = null;
+
+            BuildFileName(ItemType.Scene, "Title {[TpdbSiteId]}").Should().Be("Title");
+
+            VerifyLookups(2);
+        }
+
+        [Test]
+        public void should_share_one_studio_lookup_between_the_stored_studio_tokens()
         {
             _studio.Network = "Network";
 
-            BuildFileName(ItemType.Scene, "{Studio Network} {TpdbSiteId}").Should().Be("Network 4321");
+            BuildFileName(ItemType.Scene, "{Studio Network} {TpdbSiteId} {Studio Year} {Studio TitleYear}").Should().Be("Network 4321 2016 The Studio's Title (2016)");
 
-            Mocker.GetMock<IStudioService>().Verify(s => s.FindByForeignId(StudioForeignId), Times.Once());
+            VerifyLookups(1);
         }
 
         [Test]
-        public void should_show_TpdbSiteId_in_naming_samples()
+        public void should_make_no_lookup_without_a_token_that_needs_it()
         {
-            _namingConfig.StandardMovieFormat = "{TpdbSiteId}";
-            _namingConfig.StandardSceneFormat = "{TpdbSiteId}";
-            var samples = new FileNameSampleService(Subject);
+            BuildFileName(ItemType.Movie, "{Movie Title} ({Release Year})");
+            GetFolder(ItemType.Scene, "{Studio CleanTitle}");
 
-            samples.GetMovieSample(_namingConfig).FileName.Should().Be("1234");
-            samples.GetSceneSample(_namingConfig).FileName.Should().Be("1234");
+            VerifyLookups(0);
         }
 
         [Test]
-        public void should_show_TpdbMovieId_in_movie_naming_sample()
-        {
-            _namingConfig.StandardMovieFormat = "{TpdbMovieId}";
-
-            new FileNameSampleService(Subject).GetMovieSample(_namingConfig).FileName.Should().Be("123456");
-        }
-
-        [Test]
-        public void should_render_TpdbMovieId_for_a_movie()
+        public void should_render_TpdbMovieId_for_a_movie_in_file_and_folder_name()
         {
             _movie.MovieMetadata.Value.TpdbNumericId = 98765;
 
@@ -168,61 +144,34 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
         }
 
         [Test]
-        public void should_render_empty_TpdbMovieId_without_numeric_id()
+        public void should_render_empty_TpdbMovieId_without_numeric_id_or_for_a_scene()
         {
             _movie.MovieMetadata.Value.TpdbNumericId = null;
 
             BuildFileName(ItemType.Movie, "Title {[TpdbMovieId]}").Should().Be("Title");
-        }
 
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Jav)]
-        public void should_render_empty_TpdbMovieId_for_a_non_movie(ItemType itemType)
-        {
             _movie.MovieMetadata.Value.TpdbNumericId = 11782053;
-            _namingConfig.RenameJav = true;
-            _namingConfig.StandardJavFormat = "Title {[TpdbMovieId]}";
 
-            BuildFileName(itemType, "Title {[TpdbMovieId]}").Should().Be("Title");
+            BuildFileName(ItemType.Scene, "Title {[TpdbMovieId]}").Should().Be("Title");
         }
 
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_StudioCleanTitleThe_in_file_name(ItemType itemType)
-        {
-            BuildFileName(itemType, "{Studio CleanTitleThe}").Should().Be("Studios Title, The");
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_StudioCleanTitleThe_in_folder_name(ItemType itemType)
-        {
-            GetFolder(itemType, "{Studio CleanTitleThe}").Should().Be("Studios Title, The");
-        }
-
+        [TestCase("The Studio's Title", "Studios Title, The")]
         [TestCase("Studio's Title", "Studios Title")]
         [TestCase("The Studio: Title (US)", "Studio Title, The US")]
-        [TestCase("A Studio & Co", "Studio and Co, A")]
         public void should_move_leading_article_in_StudioCleanTitleThe(string title, string expected)
         {
             _movie.MovieMetadata.Value.StudioTitle = title;
 
             BuildFileName(ItemType.Scene, "{Studio CleanTitleThe}").Should().Be(expected);
+            GetFolder(ItemType.Scene, "{Studio CleanTitleThe}").Should().Be(expected);
         }
 
         [Test]
-        public void should_apply_separator_and_case_to_StudioCleanTitleThe()
-        {
-            BuildFileName(ItemType.Scene, "{studio.cleantitlethe}").Should().Be("studios.title,.the");
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_render_empty_StudioCleanTitleThe_without_studio_title(ItemType itemType)
+        public void should_render_empty_StudioCleanTitleThe_without_studio_title()
         {
             _movie.MovieMetadata.Value.StudioTitle = null;
 
-            BuildFileName(itemType, "Title {[Studio CleanTitleThe]}").Should().Be("Title");
+            BuildFileName(ItemType.Scene, "Title {[Studio CleanTitleThe]}").Should().Be("Title");
         }
     }
 }

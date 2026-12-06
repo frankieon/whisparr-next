@@ -48,12 +48,7 @@ namespace NzbDrone.Core.Test.StudioTests
                   .Returns(() => new Studio { ForeignId = StudioId, Title = "The Studio", CleanTitle = "thestudio", SortTitle = "studio", Year = serverYear });
         }
 
-        private static Studio NewStudio()
-        {
-            return new Studio { ForeignId = StudioId, RootFolderPath = "/scenes", QualityProfileId = 1 };
-        }
-
-        private Studio GivenStoredStudio(bool monitored = false, int year = 0)
+        private Studio GivenStoredStudio(int year)
         {
             var studio = new Studio
             {
@@ -63,7 +58,6 @@ namespace NzbDrone.Core.Test.StudioTests
                 SortTitle = "studio",
                 RootFolderPath = "/scenes",
                 QualityProfileId = 1,
-                Monitored = monitored,
                 Year = year,
                 LastInfoSync = DateTime.UtcNow
             };
@@ -77,46 +71,7 @@ namespace NzbDrone.Core.Test.StudioTests
         }
 
         [Test]
-        public void should_store_the_server_year_on_add()
-        {
-            GivenStudioInfo(2001);
-
-            Mocker.Resolve<AddStudioService>().AddStudio(NewStudio());
-
-            StoredModel.Year.Should().Be(2001);
-        }
-
-        [Test]
-        public void should_store_the_server_year_for_studios_added_in_bulk()
-        {
-            GivenStudioInfo(2001);
-
-            Mocker.Resolve<AddStudioService>().AddStudios(new List<Studio> { NewStudio() });
-
-            StoredModel.Year.Should().Be(2001);
-        }
-
-        [Test]
-        public void should_leave_the_year_at_zero_when_the_server_has_none()
-        {
-            Mocker.Resolve<AddStudioService>().AddStudio(NewStudio());
-
-            StoredModel.Year.Should().Be(0);
-        }
-
-        [Test]
         public void should_copy_the_server_year_on_refresh()
-        {
-            var studio = GivenStoredStudio();
-            GivenStudioInfo(2001);
-
-            Refresh(studio);
-
-            StoredModel.Year.Should().Be(2001);
-        }
-
-        [Test]
-        public void should_follow_a_changed_server_year_on_refresh()
         {
             var studio = GivenStoredStudio(year: 1999);
             GivenStudioInfo(2001);

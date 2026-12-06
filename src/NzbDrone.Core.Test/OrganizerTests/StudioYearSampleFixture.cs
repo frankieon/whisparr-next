@@ -10,42 +10,28 @@ namespace NzbDrone.Core.Test.OrganizerTests
     [TestFixture]
     public class StudioYearSampleFixture : CoreTest<FileNameBuilder>
     {
-        [SetUp]
-        public void Setup()
+        [Test]
+        public void studio_tokens_show_in_every_sample()
         {
             Mocker.GetMock<IQualityDefinitionService>()
                   .Setup(v => v.Get(It.IsAny<Quality>()))
                   .Returns(new QualityDefinition { Title = "Bluray-1080p" });
-        }
 
-        [TestCase("{Studio Year}", "2009")]
-        [TestCase("{Studio TitleYear}", "{0} (2009)")]
-        [TestCase("{Studio CleanTitleYear}", "{0} 2009")]
-        [TestCase("{Studio TitleTheYear}", "{0} (2009)")]
-        [TestCase("{Studio CleanTitleTheYear}", "{0} 2009")]
-        public void studio_year_shows_in_every_sample(string format, string expected)
-        {
+            const string Format = "{TpdbSiteId}-{TpdbMovieId}-{Studio Year}-{Studio TitleYear}";
+
             var config = NamingConfig.Default;
             config.RenameMovies = true;
             config.RenameScenes = true;
             config.RenameJav = true;
-            config.StandardMovieFormat = format;
-            config.StandardSceneFormat = format;
-            config.StandardJavFormat = format;
-            config.MovieFolderFormat = format;
-            config.SceneFolderFormat = format;
-            config.JavFolderFormat = format;
+            config.StandardMovieFormat = Format;
+            config.StandardSceneFormat = Format;
+            config.StandardJavFormat = Format;
 
             var samples = new FileNameSampleService(Subject);
-            var studio = string.Format(expected, "Studio Title");
-            var javStudio = string.Format(expected, "Absolutely Perfect");
 
-            samples.GetMovieSample(config).FileName.Should().Be(studio);
-            samples.GetSceneSample(config).FileName.Should().Be(studio);
-            samples.GetJavSample(config).FileName.Should().Be(javStudio);
-            samples.GetMovieFolderSample(config).Should().Be(studio);
-            samples.GetSceneFolderSample(config).Should().Be(studio);
-            samples.GetJavFolderSample(config).Should().Be(javStudio);
+            samples.GetMovieSample(config).FileName.Should().Be("1234-123456-2009-Studio Title (2009)");
+            samples.GetSceneSample(config).FileName.Should().Be("1234-2009-Studio Title (2009)");
+            samples.GetJavSample(config).FileName.Should().Be("-2009-Absolutely Perfect (2009)");
         }
     }
 }

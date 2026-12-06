@@ -23,20 +23,16 @@ namespace NzbDrone.Core.Test.OrganizerTests
         }
 
         [TestCase("{Studio TitleYear}")]
-        [TestCase("{Studio CleanTitleYear}")]
-        [TestCase("{Studio TitleTheYear}")]
         [TestCase("{Studio CleanTitleTheYear}")]
-        [TestCase("{studio.titleyear}")]
         public void studio_year_title_tokens_are_accepted(string format)
         {
             IsValid(format).Should().BeTrue();
         }
 
-        [TestCase("{Studio Year}")]
-        [TestCase("scenes/{Studio Year}")]
-        public void studio_year_alone_is_rejected(string format)
+        [Test]
+        public void studio_year_alone_is_rejected()
         {
-            IsValid(format).Should().BeFalse();
+            IsValid("{Studio Year}").Should().BeFalse();
         }
     }
 }

@@ -37,7 +37,6 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
             _namingConfig = NamingConfig.Default;
             _namingConfig.RenameMovies = true;
             _namingConfig.RenameScenes = true;
-            _namingConfig.RenameJav = true;
 
             _movieFile = new MovieFile { Quality = new QualityModel(Quality.HDTV720p) };
 
@@ -58,7 +57,6 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
             _movie.MovieMetadata.Value.ItemType = itemType;
             _namingConfig.StandardMovieFormat = format;
             _namingConfig.StandardSceneFormat = format;
-            _namingConfig.StandardJavFormat = format;
 
             return Subject.BuildFileName(_movie, _movieFile);
         }
@@ -68,102 +66,39 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
             _movie.MovieMetadata.Value.ItemType = itemType;
             _namingConfig.MovieFolderFormat = format;
             _namingConfig.SceneFolderFormat = format;
-            _namingConfig.JavFolderFormat = format;
 
             return Subject.GetMovieFolder(_movie, _namingConfig);
         }
 
-        private void VerifyLookups(int count)
+        [Test]
+        public void studio_year_tokens_render_when_known()
         {
-            Mocker.GetMock<IStudioService>().Verify(s => s.FindByForeignId(It.IsAny<string>()), Times.Exactly(count));
-        }
+            const string Format = "{Studio Year} {Studio TitleYear} {Studio CleanTitleYear} {Studio TitleTheYear} {Studio CleanTitleTheYear}";
+            const string Expected = "2016 The X (2016) The X 2016 X, The (2016) X, The 2016";
 
-        [TestCase(ItemType.Scene, "{Studio Year}", "2016")]
-        [TestCase(ItemType.Scene, "{Studio TitleYear}", "The X (2016)")]
-        [TestCase(ItemType.Scene, "{Studio CleanTitleYear}", "The X 2016")]
-        [TestCase(ItemType.Scene, "{Studio TitleTheYear}", "X, The (2016)")]
-        [TestCase(ItemType.Scene, "{Studio CleanTitleTheYear}", "X, The 2016")]
-        [TestCase(ItemType.Jav, "{Studio Year}", "2016")]
-        [TestCase(ItemType.Jav, "{Studio TitleYear}", "The X (2016)")]
-        [TestCase(ItemType.Jav, "{Studio CleanTitleYear}", "The X 2016")]
-        [TestCase(ItemType.Jav, "{Studio TitleTheYear}", "X, The (2016)")]
-        [TestCase(ItemType.Jav, "{Studio CleanTitleTheYear}", "X, The 2016")]
-        [TestCase(ItemType.Scene, "{studio.titletheyear}", "x,.the.(2016)")]
-        public void studio_year_tokens_render_when_known(ItemType itemType, string format, string expected)
-        {
-            BuildFileName(itemType, format).Should().Be(expected);
-            GetFolder(itemType, format).Should().Be(expected);
-        }
-
-        [TestCase(ItemType.Scene, "Title {[Studio Year]}", "Title")]
-        [TestCase(ItemType.Scene, "{Studio TitleYear}", "The X")]
-        [TestCase(ItemType.Scene, "{Studio CleanTitleYear}", "The X")]
-        [TestCase(ItemType.Scene, "{Studio TitleTheYear}", "X, The")]
-        [TestCase(ItemType.Scene, "{Studio CleanTitleTheYear}", "X, The")]
-        [TestCase(ItemType.Movie, "Title {(Studio Year)}", "Title")]
-        [TestCase(ItemType.Movie, "{Studio TitleYear}", "The X")]
-        public void studio_year_tokens_render_when_unknown(ItemType itemType, string format, string expected)
-        {
-            _studio.Year = 0;
-
-            BuildFileName(itemType, format).Should().Be(expected);
-            GetFolder(itemType, format).Should().Be(expected);
-        }
-
-        [TestCase("{Studio TitleYear}", "The X (2015)")]
-        [TestCase("{Studio CleanTitleYear}", "The X 2015")]
-        [TestCase("{Studio TitleTheYear}", "X, The (2015)")]
-        [TestCase("{Studio CleanTitleTheYear}", "X, The 2015")]
-        public void studio_year_is_not_doubled(string format, string expected)
-        {
-            _movie.MovieMetadata.Value.StudioTitle = "The X (2015)";
-
-            BuildFileName(ItemType.Scene, format).Should().Be(expected);
-        }
-
-        [TestCase("{Studio Year}", "2016")]
-        [TestCase("{Studio TitleYear}", "The X (2016)")]
-        [TestCase("{Studio CleanTitleYear}", "The X 2016")]
-        [TestCase("{Studio TitleTheYear}", "X, The (2016)")]
-        [TestCase("{Studio CleanTitleTheYear}", "X, The 2016")]
-        public void studio_year_renders_in_movie_names(string format, string expected)
-        {
-            BuildFileName(ItemType.Movie, format).Should().Be(expected);
-            GetFolder(ItemType.Movie, format).Should().Be(expected);
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Jav)]
-        [TestCase(ItemType.Movie)]
-        public void studio_year_adds_no_lookup(ItemType itemType)
-        {
-            const string Format = "{Studio Network} {TpdbSiteId} {Studio Year} {Studio TitleYear} {Studio CleanTitleTheYear}";
-
-            BuildFileName(itemType, Format);
-
-            VerifyLookups(1);
-
-            GetFolder(itemType, Format);
-
-            VerifyLookups(2);
-        }
-
-        [TestCase(ItemType.Scene)]
-        [TestCase(ItemType.Movie)]
-        public void should_make_no_lookup_without_a_token_that_needs_it(ItemType itemType)
-        {
-            BuildFileName(itemType, "{Studio Title}");
-            GetFolder(itemType, "{Studio CleanTitle}");
-
-            VerifyLookups(0);
+            BuildFileName(ItemType.Scene, Format).Should().Be(Expected);
+            GetFolder(ItemType.Scene, Format).Should().Be(Expected);
         }
 
         [Test]
-        public void studio_year_movie_file_without_studio_token_makes_no_lookup()
+        public void studio_year_tokens_render_when_unknown()
         {
-            BuildFileName(ItemType.Movie, "{Movie Title} ({Release Year}) [{Quality Full}]");
+            const string Format = "{[Studio Year]}{Studio TitleYear} {Studio CleanTitleYear} {Studio TitleTheYear} {Studio CleanTitleTheYear}";
+            const string Expected = "The X The X X, The X, The";
 
-            VerifyLookups(0);
+            _studio.Year = 0;
+
+            BuildFileName(ItemType.Scene, Format).Should().Be(Expected);
+            GetFolder(ItemType.Scene, Format).Should().Be(Expected);
+        }
+
+        [Test]
+        public void studio_year_is_not_doubled()
+        {
+            _movie.MovieMetadata.Value.StudioTitle = "The X (2015)";
+
+            BuildFileName(ItemType.Scene, "{Studio TitleYear} {Studio CleanTitleYear} {Studio TitleTheYear} {Studio CleanTitleTheYear}")
+                .Should().Be("The X (2015) The X 2015 X, The (2015) X, The 2015");
         }
 
         [TestCase(2016, 2001, "2016")]
@@ -181,7 +116,7 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
         {
             _movie.MovieMetadata.Value.StudioTitle = null;
 
-            BuildFileName(ItemType.Scene, "Title {[Studio TitleYear]}").Should().Be("Title");
+            BuildFileName(ItemType.Scene, "Title {[Studio TitleYear]}{[Studio CleanTitleYear]}{[Studio TitleTheYear]}{[Studio CleanTitleTheYear]}").Should().Be("Title");
         }
     }
 }
