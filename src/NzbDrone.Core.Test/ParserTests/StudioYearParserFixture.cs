@@ -12,6 +12,9 @@ namespace NzbDrone.Core.Test.ParserTests
         [TestCase("StudioTitle (2016) 20 01 15 Performer Name XXX 1080p", "StudioTitle 20 01 15 Performer Name XXX 1080p")]
         [TestCase("StudioTitle.(2016).20.01.15.Performer.Name.XXX.1080p.MP4-GRP", "StudioTitle.20.01.15.Performer.Name.XXX.1080p.MP4-GRP")]
         [TestCase("[Studio Title (2016)] Performer Name - Scene Name (2020-01-15) 1080p", "[Studio Title] Performer Name - Scene Name (2020-01-15) 1080p")]
+
+        // Day first, the other date form that marks the parenthesised year as the studio's.
+        [TestCase("[Studio Title (2016)] 15-01-2020 - Scene Name 2160p", "[Studio Title] 15-01-2020 - Scene Name 2160p")]
         public void studio_year_in_name_parses_same_studio_and_date(string withYear, string withoutYear)
         {
             var expected = Parser.Parser.ParseMovieTitle(withoutYear);
