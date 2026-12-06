@@ -21,21 +21,19 @@ namespace NzbDrone.Core.Test.Datastore.Migration.Setup.V2
         [TestCase("{{Site Title}}", "{{Site Title}}")]
         [TestCase("{TpdbSceneId}", "{TpdbSceneId}")]
         [TestCase("{Site Title} - {Episode Title} [theporndbid={TpdbSceneId}]", "{Studio Title} - {Scene Title} [theporndbid={TpdbSceneId}]")]
+        [TestCase("{TpdbId}", "{TpdbSiteId}")]
+        [TestCase("{Site CleanTitleThe}", "{Studio CleanTitleThe}")]
+        [TestCase("{Site Year}", "{Studio Year}")]
+        [TestCase("{Site TitleYear}", "{Studio TitleYear}")]
+        [TestCase("{Site CleanTitleYear}", "{Studio CleanTitleYear}")]
+        [TestCase("{Site TitleTheYear}", "{Studio TitleTheYear}")]
+        [TestCase("{Site CleanTitleTheYear}", "{Studio CleanTitleTheYear}")]
         public void should_map_tokens(string v2, string v5)
         {
             var result = V2TokenMap.Map(v2);
 
             result.Format.Should().Be(v5);
             result.DroppedTokens.Should().BeEmpty();
-        }
-
-        [Test]
-        public void should_drop_year_token_and_report()
-        {
-            var result = V2TokenMap.Map("{Site Title} ({Site Year})");
-
-            result.Format.Should().Be("{Studio Title} ()");
-            result.DroppedTokens.Should().Equal("Site Year");
         }
 
         [Test]

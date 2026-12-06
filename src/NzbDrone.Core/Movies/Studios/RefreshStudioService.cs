@@ -94,6 +94,11 @@ namespace NzbDrone.Core.Movies.Studios
             studio.Aliases = studioInfo.Aliases;
             studio.Status = studioInfo.Status;
 
+            if (studioInfo.Year > 0)
+            {
+                studio.Year = studioInfo.Year;
+            }
+
             // A null answer keeps the stored value; the next refresh tries again.
             var hasJav = studioInfo.HasJavReported ?? (_javAvailability.IsAvailable() ? _movieInfo.GetStudioHasJav(studio.ForeignId) : null);
 

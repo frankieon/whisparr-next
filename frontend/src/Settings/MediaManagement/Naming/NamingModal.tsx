@@ -199,15 +199,23 @@ const studioTokens = [
   { token: '{Studio CleanTitle}', example: 'Studios Title' },
   { token: '{Studio CleanTitleSlug}', example: 'StudiosTitle' },
   { token: '{Studio TitleThe}', example: "Studio's Title, The" },
+  { token: '{Studio CleanTitleThe}', example: 'Studios Title, The' },
+  { token: '{Studio TitleYear}', example: "Studio's Title (2009)" },
+  { token: '{Studio CleanTitleYear}', example: 'Studios Title 2009' },
+  { token: '{Studio TitleTheYear}', example: "Studio's Title, The (2009)" },
+  { token: '{Studio CleanTitleTheYear}', example: 'Studios Title, The 2009' },
+  { token: '{Studio Year}', example: '2009' },
   { token: '{Studio TitleFirstCharacter}', example: 'S' },
   { token: '{Studio Network}', example: "Network's Title" },
   { token: '{Studio CleanNetwork}', example: 'Networks Title' },
   { token: '{Studio CleanNetworkSlug}', example: 'NetworksTitle' },
+  { token: '{TpdbSiteId}', example: '1234' },
 ];
 
 const movieIdTokens = [
   { token: '{ImdbId}', example: 'tt12345' },
   { token: '{TmdbId}', example: '123456' },
+  { token: '{TpdbMovieId}', example: '123456' },
 ];
 
 const sceneIdTokens = [
