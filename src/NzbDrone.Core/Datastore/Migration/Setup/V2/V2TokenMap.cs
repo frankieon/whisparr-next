@@ -25,7 +25,6 @@ namespace NzbDrone.Core.Datastore.Migration.Setup.V2
 
         private static readonly Regex MultiSpace = new (" {2,}", RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
-        // v2 "word" or "word1 word2" (lowercase, separator read as a space) => v5 words.
         private static readonly Dictionary<string, string[]> Renames = new (StringComparer.OrdinalIgnoreCase)
         {
             { "site title", new[] { "Studio", "Title" } },

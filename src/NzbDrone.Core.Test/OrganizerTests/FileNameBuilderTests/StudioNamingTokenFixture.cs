@@ -179,7 +179,6 @@ namespace NzbDrone.Core.Test.OrganizerTests.FileNameBuilderTests
         [TestCase(ItemType.Jav)]
         public void should_render_empty_TpdbMovieId_for_a_non_movie(ItemType itemType)
         {
-            // The stored numeric id of a scene is a scene id, not a movie id.
             _movie.MovieMetadata.Value.TpdbNumericId = 11782053;
             _namingConfig.RenameJav = true;
             _namingConfig.StandardJavFormat = "Title {[TpdbMovieId]}";

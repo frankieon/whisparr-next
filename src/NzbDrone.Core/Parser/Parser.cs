@@ -300,8 +300,6 @@ namespace NzbDrone.Core.Parser
                                                                    RegexOptions.IgnoreCase | RegexOptions.Compiled,
                                                                    RegexDefaults.Timeout);
 
-        // "(2016)" right after the leading studio name, as {Studio TitleYear} writes it. Only when a full release date
-        // follows, so the year of a movie title is left alone.
         private static readonly RegexReplace StudioYearRegex = new RegexReplace(
             @"^(?<studio>\[?[^\[\]()]+?)[-_. ]*\((?:19|20)\d{2}\)(?=.*?(?<!\d)(?:(?:19|20)?\d{2}[-_. ]\d{2}[-_. ]\d{2}|\d{2}[-_. ]\d{2}[-_. ](?:19|20)\d{2})(?!\d))",
             "${studio}",
@@ -401,9 +399,6 @@ namespace NzbDrone.Core.Parser
                     return m.Value;
                 });
 
-                // The studio year is taken out of everything matched or cut by position, so a name with it parses like one
-                // without. fallbackTitle is what the patterns that miss the simple title are retried on, and the release
-                // tokens are cut from parseTitle. The release title itself keeps the year.
                 StudioYearRegex.TryReplace(ref simpleTitle);
 
                 var fallbackTitle = originalTitle;

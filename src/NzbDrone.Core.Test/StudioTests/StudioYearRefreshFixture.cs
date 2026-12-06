@@ -13,7 +13,6 @@ using NzbDrone.Core.Test.Framework;
 
 namespace NzbDrone.Core.Test.StudioTests
 {
-    // Real studio storage and service; only the metadata source is mocked. The year is the one the metadata service reports.
     [TestFixture]
     public class StudioYearRefreshFixture : DbTest<StudioRepository, Studio>
     {
@@ -142,7 +141,6 @@ namespace NzbDrone.Core.Test.StudioTests
         {
             var studio = GivenStoredStudio(year: 2016);
 
-            // Both API versions turn an edit into a model without a year and apply it to the stored studio.
             var edited = _studioService.GetById(studio.Id);
             edited.ApplyChanges(new Studio { QualityProfileId = 2, RootFolderPath = "/other", Tags = new HashSet<int>() });
             _studioService.Update(edited);

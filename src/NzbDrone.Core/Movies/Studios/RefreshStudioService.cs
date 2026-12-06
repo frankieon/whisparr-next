@@ -94,7 +94,6 @@ namespace NzbDrone.Core.Movies.Studios
             studio.Aliases = studioInfo.Aliases;
             studio.Status = studioInfo.Status;
 
-            // The year is the metadata service's; 0 means it has none, so the stored one stays.
             if (studioInfo.Year > 0)
             {
                 studio.Year = studioInfo.Year;

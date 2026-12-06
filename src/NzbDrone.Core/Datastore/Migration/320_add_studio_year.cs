@@ -8,7 +8,6 @@ namespace NzbDrone.Core.Datastore.Migration
     {
         protected override void MainDbUpgrade()
         {
-            // The year of the studio's earliest release. 0 until the metadata source has given it.
             Alter.Table("Studios").AddColumn("Year").AsInt32().NotNullable().WithDefaultValue(0);
         }
     }

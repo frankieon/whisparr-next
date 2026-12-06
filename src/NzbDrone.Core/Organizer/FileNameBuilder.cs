@@ -427,7 +427,6 @@ namespace NzbDrone.Core.Organizer
             // TPDB's numeric scene id, for the "theporndbid" tag; empty until a refresh has stored it.
             tokenHandlers["{TpdbSceneId}"] = m => movie.MovieMetadata.Value.TpdbNumericId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
-            // The movie-layer counterpart. A scene's or JAV's numeric id isn't a movie id, so it stays empty there.
             tokenHandlers["{TpdbMovieId}"] = m => movie.MovieMetadata.Value.ItemType == ItemType.Movie
                 ? movie.MovieMetadata.Value.TpdbNumericId?.ToString(CultureInfo.InvariantCulture) ?? string.Empty
                 : string.Empty;
@@ -685,7 +684,6 @@ namespace NzbDrone.Core.Organizer
             tokenHandlers["{Movie Collection}"] = m => Truncate(movie.MovieMetadata.Value.CollectionTitle, m.CustomFormat);
         }
 
-        // One lookup per built name, made only if a token needs the stored studio.
         private Lazy<Studio> LazyStoredStudio(Movie movie)
         {
             return new Lazy<Studio>(() => movie.MovieMetadata.Value.StudioForeignId.IsNotNullOrWhiteSpace()
@@ -725,12 +723,10 @@ namespace NzbDrone.Core.Organizer
             }
         }
 
-        // Studio tokens that render for every item type, movies included.
         private void AddAllItemStudioTokens(Dictionary<string, Func<TokenMatch, string>> tokenHandlers, Movie movie, Lazy<Studio> storedStudio)
         {
             tokenHandlers["{Studio CleanTitleThe}"] = m => CleanTitleThe(movie.MovieMetadata.Value.StudioTitle);
 
-            // As with the network: the studio carried by the metadata wins, else the stored studio.
             tokenHandlers["{TpdbSiteId}"] = m =>
                 (movie.MovieMetadata.Value.Studio?.ForeignIds?.TpdbNumericId ?? storedStudio.Value?.TpdbNumericId)?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -741,7 +737,6 @@ namespace NzbDrone.Core.Organizer
         {
             var title = movie.MovieMetadata.Value.StudioTitle;
 
-            // The stored year is the one kept for good, so it wins over what the metadata carries. 0 means unknown.
             int StudioYear() => storedStudio.Value?.Year > 0 ? storedStudio.Value.Year : movie.MovieMetadata.Value.Studio?.Year ?? 0;
 
             tokenHandlers["{Studio Year}"] = m =>
@@ -756,7 +751,6 @@ namespace NzbDrone.Core.Organizer
             tokenHandlers["{Studio CleanTitleTheYear}"] = m => CleanTitleTheYear(title, StudioYear());
         }
 
-        // Appends " (year)" unless the year is unknown or the title already ends in one.
         private static string TitleYear(string title, int year)
         {
             if (title.IsNullOrWhiteSpace())
@@ -772,7 +766,6 @@ namespace NzbDrone.Core.Organizer
             return $"{title} ({year.ToString(CultureInfo.InvariantCulture)})";
         }
 
-        // CleanTitle can't be applied to the result as a whole, because it would strip the comma CleanTitleThe keeps.
         private string CleanTitleTheYear(string title, int year)
         {
             var cleanTitle = CleanTitleThe(title);
@@ -785,7 +778,6 @@ namespace NzbDrone.Core.Organizer
             return $"{cleanTitle} {year.ToString(CultureInfo.InvariantCulture)}";
         }
 
-        // Moves a leading article the way TitleThe does, keeping the comma that CleanTitle would otherwise strip.
         private string CleanTitleThe(string title)
         {
             if (title.IsNullOrWhiteSpace())
