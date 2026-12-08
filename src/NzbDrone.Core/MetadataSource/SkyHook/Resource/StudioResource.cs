@@ -13,5 +13,6 @@ namespace NzbDrone.Core.MetadataSource.SkyHook.Resource
         public List<ImageResource> Images { get; set; }
         public ExternalIdResource ForeignIds { get; set; }
         public bool? HasJav { get; set; }
+        public int Year { get; set; }
     }
 }

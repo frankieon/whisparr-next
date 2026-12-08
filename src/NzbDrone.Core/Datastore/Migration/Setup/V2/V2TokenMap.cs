@@ -25,13 +25,19 @@ namespace NzbDrone.Core.Datastore.Migration.Setup.V2
 
         private static readonly Regex MultiSpace = new (" {2,}", RegexOptions.Compiled, TimeSpan.FromSeconds(5));
 
-        // v2 "word1 word2" (lowercase, no separator) => v5 words.
         private static readonly Dictionary<string, string[]> Renames = new (StringComparer.OrdinalIgnoreCase)
         {
             { "site title", new[] { "Studio", "Title" } },
             { "site cleantitle", new[] { "Studio", "CleanTitle" } },
             { "site titleslug", new[] { "Studio", "TitleSlug" } },
             { "site titlethe", new[] { "Studio", "TitleThe" } },
+            { "site cleantitlethe", new[] { "Studio", "CleanTitleThe" } },
+            { "site year", new[] { "Studio", "Year" } },
+            { "site titleyear", new[] { "Studio", "TitleYear" } },
+            { "site cleantitleyear", new[] { "Studio", "CleanTitleYear" } },
+            { "site titletheyear", new[] { "Studio", "TitleTheYear" } },
+            { "site cleantitletheyear", new[] { "Studio", "CleanTitleTheYear" } },
+            { "tpdbid", new[] { "TpdbSiteId" } },
             { "site titlefirstcharacter", new[] { "Studio", "TitleFirstCharacter" } },
             { "site network", new[] { "Studio", "Network" } },
             { "site titlewithoutyear", new[] { "Studio", "Title" } },
